@@ -48,10 +48,13 @@ Analyst question (NL)
 
 ## Contents
 
-- [`docs/evals-and-tracing.html`](docs/evals-and-tracing.html) — **visual deck** (open in a
-  browser, arrow-key/click navigable): core eval suites, success-criteria bars, and SOTA
-  tracing practice, grounded in Anthropic's agent-eval framework, Ragas faithfulness, and
-  OpenTelemetry GenAI semantic conventions.
+- [`docs/project-deep-dive.html`](docs/project-deep-dive.html) — **the main deck** (open in a
+  browser, arrow-key/click navigable, dark theme): the whole project end to end — outcome,
+  constraint, architecture (6-stage diagram + per-gate detail), what broke, evals/tracing (one
+  section among several, not the whole deck), ownership/trade-offs, scaling limit, close.
+- [`docs/evals-and-tracing.html`](docs/evals-and-tracing.html) — deep-dive on evals/tracing only,
+  useful if that round specifically probes methodology. Grounded in Anthropic's agent-eval
+  framework, Ragas faithfulness, and OpenTelemetry GenAI semantic conventions.
 - [`docs/architecture.md`](docs/architecture.md) — full pipeline, each gate and the specific
   failure mode it closes (domain routing, SQL policy, structured-output UI contract).
 - [`docs/presentation-script.md`](docs/presentation-script.md) — three pre-built lengths
