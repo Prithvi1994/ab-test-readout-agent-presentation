@@ -19,11 +19,13 @@ ticket.
 
 ## Why it's governed, not just automated
 
-Every layer in the pipeline exists because of a specific failure mode an LLM can produce
-confidently and wrong — never because of a generic "add guardrails" instinct. See
-[`docs/architecture.md`](docs/architecture.md) for the four-gate pipeline diagram and the exact
-bug (`user_id` column reordering silently mis-mapping a metric) that motivated the AST-level
-SQL policy gate.
+The agent **never writes SQL**. It calls from a fixed, predefined toolset (e.g.
+`drilldown(dim, value)`, `trend(window)`, `compare(...)`) — the LLM's only job is picking the
+right tool and filling in arguments, which are validated against a cached, periodically-
+refreshed list of the view's real distinct values before any call executes. Every remaining
+layer in the pipeline exists because of a specific failure mode an LLM can produce confidently
+and wrong — never because of a generic "add guardrails" instinct. See
+[`docs/architecture.md`](docs/architecture.md) for the full gate-by-gate pipeline.
 
 ```
 Analyst question (NL)
@@ -31,11 +33,11 @@ Analyst question (NL)
       ▼
  [Postgres metadata lookup]   — domain → BigQuery view(s), grain, metric cols, assignment table
       ▼
- [LLM] writes ONE SQL statement   — sees only named semantic-layer models, never raw tables
+ [LLM] picks a tool + arguments from a FIXED, predefined toolset — never generates SQL
       ▼
- [AST Policy Gate]   (sqlglot-parsed, not regex)   — read-only, table allow-list, population rule
+ [Argument grounding gate]   — each arg checked against cached distinct values of the view
       ▼
- [Invariant gate]   — window bounds, experiment-id filter present, no naked COUNT(*)
+ [Tool call]   — fixed, pre-written parameterized query per tool
       ▼
  [Execution] → rows
       ▼
@@ -50,13 +52,14 @@ Analyst question (NL)
 
 - [`docs/project-deep-dive.html`](docs/project-deep-dive.html) — **the main deck** (open in a
   browser, arrow-key/click navigable, dark theme): the whole project end to end — outcome,
-  constraint, architecture (6-stage diagram + per-gate detail), what broke, evals/tracing (one
-  section among several, not the whole deck), ownership/trade-offs, scaling limit, close.
+  constraint, architecture (6-stage diagram + per-gate detail), evals/tracing (one section
+  among several, not the whole deck), ownership/trade-offs, scaling limit, close.
 - [`docs/evals-and-tracing.html`](docs/evals-and-tracing.html) — deep-dive on evals/tracing only,
   useful if that round specifically probes methodology. Grounded in Anthropic's agent-eval
   framework, Ragas faithfulness, and OpenTelemetry GenAI semantic conventions.
 - [`docs/architecture.md`](docs/architecture.md) — full pipeline, each gate and the specific
-  failure mode it closes (domain routing, SQL policy, structured-output UI contract).
+  failure mode it closes (domain routing, fixed toolset + argument grounding,
+  structured-output UI contract).
 - [`docs/presentation-script.md`](docs/presentation-script.md) — three pre-built lengths
   (30s / 2min / 5min), scaled for the room.
 - [`docs/qa-prep.md`](docs/qa-prep.md) — anticipated follow-ups with answers, plus the honest

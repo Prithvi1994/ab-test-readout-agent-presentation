@@ -16,20 +16,21 @@ engineer loses interest after the second sentence.
 
 ## 2 minutes — add the constraint and the key decision
 
-> The real constraint was trust, not scale. If a model can write SQL, it can also write *wrong*
-> SQL that looks plausible — a `COUNT(*)` over a daily-grain table silently counts user-days
-> instead of users, which inflates your denominator and makes an experiment look more powerful
-> than it is. That's a bug class I actually hit. So the architecture splits the agent into two
-> halves: the LLM generates SQL against a semantic layer — it never sees physical tables, only
-> named models and metric definitions — and then a policy gate parses the resulting SQL as an
-> AST and rejects it if it touches a table outside the model, runs a raw `COUNT(*)` over the
-> wrong grain, or tries to export row-level user data. Every number that reaches the analyst
-> comes from a Python stats layer, never from the model. The content is gated by what I call a
-> faithfulness check: the LLM's narration text is checked word-by-word against the actual
-> readout dict, and if it states a number that isn't in that dict, the report generation fails
-> rather than ships a hallucinated number.
+> The real constraint was trust, not scale. A model asked to write its own query can write a
+> *wrong* one that looks plausible — a `COUNT(*)` over a daily-grain table silently counts
+> user-days instead of users, which inflates your denominator and makes an experiment look more
+> powerful than it is. That's a bug class I wanted to design out entirely, not catch after the
+> fact. So the agent never writes SQL at all — it calls from a fixed, predefined toolset:
+> drilldown by a dimension, trend over a window, compare experiments. Its only job is picking
+> the right tool and filling in arguments, and every argument is checked against a cached,
+> periodically-refreshed list of the view's real distinct values before the call runs — a
+> hallucinated SBU name or dimension value gets rejected before it ever reaches BigQuery. Every
+> number that reaches the analyst comes from a Python stats layer, never from the model. The
+> content is gated by what I call a faithfulness check: the LLM's narration text is checked
+> word-by-word against the actual readout dict, and if it states a number that isn't in that
+> dict, the report generation fails rather than ships a hallucinated number.
 
-## 5 minutes — add the agentic chat/UI feature, what broke, and the outcome
+## 5 minutes — add the agentic chat/UI feature and the outcome
 
 > On top of the deterministic readout, I built the part I actually want to show you: a chat
 > surface where an analyst can ask something like "show me the lift broken out by platform for
@@ -40,14 +41,11 @@ engineer loses interest after the second sentence.
 > meaningless, and refuses outright if someone asks it to list users by name. Those are three
 > real refusal cases in my eval suite, not hypotheticals.
 >
-> What broke, concretely: early on, the model's SQL used an unqualified `user_id` in a per-user
-> query and my column-matching code assumed a fixed order — when the model reordered columns in
-> its own SELECT, the stats layer silently mapped the wrong column to the metric, which produces
-> a *wrong but plausible-looking* number, the worst kind of bug in an experimentation tool. I
-> fixed it by normalizing on column *names*, not position, before the lift calculation ever
-> runs, and added an eval case that would have caught it. That's the lesson I'd bring to a
-> customer: in regulated or trust-critical domains, assume the model will produce a plausible
-> wrong answer before it produces an obviously wrong one, and build the gate for that.
+> The trade I made deliberately: a fixed toolset is less flexible than free-form query
+> generation — a new kind of question the toolset doesn't cover needs a new tool shipped, not
+> just a new prompt. I accepted that because in this domain a wrong number is a bad business
+> decision, not a UX inconvenience. Capping flexibility at the boundary of what's provably safe
+> to execute was the right trade.
 >
 > Today: 26 of 26 effect-recovery checks pass against known-fixture ground truth, 22 of 22 pass
 > on the sweep's truth/trap/refusal battery — re-run live, not stale numbers. The system fails

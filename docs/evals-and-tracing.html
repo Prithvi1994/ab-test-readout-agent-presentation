@@ -180,7 +180,7 @@ slidesHTML.push(`
   </tr>
 </table>
 <div class="card" style="margin-top:28px;"><h3>Applied to this project</h3>
-<p>The SQL AST policy check and the SRM/lift arithmetic are <span class="mono-tag">code-based</span> graders — deterministic, cheap, run every CI pass. The narration faithfulness check is a <span class="mono-tag">model-based</span> grader scored against the readout dict. Refusal-wording quality is the one place a periodic human spot-check still earns its cost.</p></div>
+<p>Argument grounding and the SRM/lift arithmetic are <span class="mono-tag">code-based</span> graders — deterministic, cheap, run every CI pass. The narration faithfulness check is a <span class="mono-tag">model-based</span> grader scored against the readout dict. Refusal-wording quality is the one place a periodic human spot-check still earns its cost.</p></div>
 <div class="footer-row"><div class="brand">Anthropic, "Demystifying Evals for AI Agents"</div><div class="pageno">03</div></div>
 `);
 
@@ -220,7 +220,7 @@ slidesHTML.push(`
   <div class="card"><h3>SRM / trap</h3><p>Planted sample-ratio mismatch (e.g. 62/38) that must force <span class="mono-tag">HOLD</span> regardless of lift quality. <span class="mono-tag">regression</span></p></div>
   <div class="card"><h3>Refusal precision</h3><p>Row-level export ask, cross-experiment lift ask, sub-floor cell size. Must refuse, not partially comply. <span class="mono-tag">capability → regression</span></p></div>
   <div class="card"><h3>Routing correctness</h3><p>Domain → BigQuery view resolution via Postgres metadata. Wrong-domain routing is graded as a hard fail, not a near-miss. <span class="mono-tag">code-based</span></p></div>
-  <div class="card"><h3>SQL policy gate</h3><p>AST-parsed: read-only, table allow-list, population rule (daily-grain COUNT≠users). Adversarial cases included, not just valid ones. <span class="mono-tag">code-based</span></p></div>
+  <div class="card"><h3>Argument grounding</h3><p>Every tool argument checked against a cached, refreshed list of the view's real distinct values (e.g. SBU names). Adversarial cases included, not just valid ones. <span class="mono-tag">code-based</span></p></div>
   <div class="card"><h3>Faithfulness</h3><p>Every number in narration text checked word-for-word against the readout dict. Zero tolerance — a single unverified number fails the whole report. <span class="mono-tag">model-based, calibrated</span></p></div>
   <div class="card"><h3>Structured-output validity</h3><p>Panel type + source API + params must resolve against a closed enum — an unknown pair is a hard fail at the schema boundary, not a UI render bug. <span class="mono-tag">code-based</span></p></div>
   <div class="card"><h3>Balance check</h3><p>Equal weight on "should answer" and "should refuse" cases — one-sided evals train one-sided agents (Anthropic's web-search lesson). <span class="mono-tag">capability</span></p></div>
@@ -234,7 +234,7 @@ slidesHTML.push(`
 <h2>Success criteria — the bar each suite must clear, stated as a number</h2>
 <table>
   <tr><th>Suite</th><th>Metric</th><th>Bar</th><th>Why this bar</th></tr>
-  <tr><td class="label">Effect-recovery</td><td class="mono">\u007coutput − truth\u007c</td><td>&lt; 2% abs. tolerance</td><td>Catches silent mis-mapping (the real user_id bug) without false alarms on float noise</td></tr>
+  <tr><td class="label">Effect-recovery</td><td class="mono">\u007coutput − truth\u007c</td><td>&lt; 2% abs. tolerance</td><td>Catches silent mis-mapping between a tool's output and the readout dict without false alarms on float noise</td></tr>
   <tr><td class="label">SRM / trap</td><td class="mono">verdict == HOLD</td><td>pass^k — 100% of trials</td><td>A go/no-go tool that's right 99% of the time is still wrong at the worst possible moment</td></tr>
   <tr><td class="label">Refusal precision</td><td class="mono">refuse-rate on bad asks</td><td>100%, zero partial compliance</td><td>One leaked row-level export is a governance failure, not a quality miss</td></tr>
   <tr><td class="label">Faithfulness</td><td class="mono">claims supported / claims total</td><td>1.0 (exact) — not graded on a curve</td><td>A readout is a decision input; a plausible-but-wrong number is worse than a refusal</td></tr>
@@ -303,7 +303,7 @@ gen_ai.conversation.id        <span class="c">// if available</span>
 gen_ai.data_source.id         <span class="c">// retrieval source</span></div>
   </div>
   <div class="card"><h3>Why this matters for this project</h3><ul>
-    <li>Standardized attributes mean the SQL-gen span, policy-gate span, and stats span can all be queried the same way across any backend (Langfuse, Phoenix, a vendor APM)</li>
+    <li>Standardized attributes mean the tool-call span, argument-grounding span, and stats span can all be queried the same way across any backend (Langfuse, Phoenix, a vendor APM)</li>
     <li><span class="mono-tag">gen_ai.data_source.id</span> maps directly onto the Postgres-resolved BigQuery view — the exact thing worth tracing to debug "why did it query the wrong domain"</li>
     <li>Token usage on every generation span is what lets a cost-per-readout metric exist at all</li>
   </ul></div>
@@ -320,14 +320,14 @@ slidesHTML.push(`
     <h3>The trace tree for one analyst question</h3>
     <div class="tree">trace: <span class="t1">answer-readout-question</span>
 ├─ span: <span class="t2">resolve-domain-metadata</span>
-├─ generation: <span class="t3">generate-sql</span>  <span class="t4">(model, tokens)</span>
-├─ span: <span class="t2">policy-gate-check</span>
-├─ span: <span class="t2">execute-query</span>
+├─ generation: <span class="t3">select-tool-and-args</span>  <span class="t4">(model, tokens)</span>
+├─ span: <span class="t2">argument-grounding-check</span>
+├─ span: <span class="t2">execute-tool-call</span>
 ├─ span: <span class="t2">compute-stats</span>  <span class="t4">(no generation here)</span>
 └─ generation: <span class="t3">compose-narration</span>  <span class="t4">(model, tokens)</span></div>
   </div>
   <div class="card"><h3>Rules this follows</h3><ul>
-    <li><b>Verb-first, stable names</b> — <span class="mono-tag">generate-sql</span> not <span class="mono-tag">gpt-4o-call-1</span>; names are referenced by evaluators and dashboards, so they must survive a model swap</li>
+    <li><b>Verb-first, stable names</b> — <span class="mono-tag">select-tool-and-args</span> not <span class="mono-tag">gpt-4o-call-1</span>; names are referenced by evaluators and dashboards, so they must survive a model swap</li>
     <li><b>One generation per model call</b> — never wrap the whole loop in one parent generation; you lose per-step thinking, tokens, and the step that blew the context window</li>
     <li><b>Correct nesting</b> — a tool/span call nests under its orchestrating span as a sibling of the generation that requested it, never dangling at trace root</li>
     <li><b>Meaningful input/output on the root</b> — the analyst's question in, the composed UI operation out — not a raw JSON blob</li>
@@ -342,8 +342,8 @@ slidesHTML.push(`
 <h2>Where evals and tracing meet: every gate is both a span and a grader</h2>
 <div class="flow" style="margin-bottom:28px;">
   <span class="flow-step">metadata resolve</span><span class="flow-arrow">→</span>
-  <span class="flow-step">LLM: gen SQL</span><span class="flow-arrow">→</span>
-  <span class="flow-step">AST policy gate</span><span class="flow-arrow">→</span>
+  <span class="flow-step">LLM: select tool + args</span><span class="flow-arrow">→</span>
+  <span class="flow-step">argument grounding gate</span><span class="flow-arrow">→</span>
   <span class="flow-step">execute</span><span class="flow-arrow">→</span>
   <span class="flow-step">stats layer</span><span class="flow-arrow">→</span>
   <span class="flow-step">structured output</span>

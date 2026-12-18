@@ -168,10 +168,10 @@ slidesHTML.push(`
 <div class="body">
   ${B([
     {t:"<b>Trust, not scale, is the real constraint.</b>"},
-    {t:"If a model can write SQL, it can also write <i>wrong</i> SQL that looks plausible."},
-    {t:"Real bug hit in production: a <code>COUNT(*)</code> over a daily-grain table silently counts user-days instead of users — inflates the denominator, makes an experiment look more powerful than it is."},
+    {t:"A model asked to generate its own query can write a <i>wrong</i> one that looks plausible — the risk doesn't go away just because the model is good."},
+    {t:"Real failure mode this design avoids: a <code>COUNT(*)</code> over a daily-grain table silently counts user-days instead of users — inflates the denominator, makes an experiment look more powerful than it is."},
     {t:"In an experimentation tool, a wrong lift number isn't a cosmetic bug — it's a bad business decision at scale."},
-    {t:"Design principle that follows: <b>deny-by-default.</b> Fail closed on anything ambiguous, rather than best-effort.", cls:"highlight"}
+    {t:"Design principle that follows: <b>deny-by-default.</b> The agent never generates a query at all — it calls from a fixed, predefined toolset.", cls:"highlight"}
   ])}
 </div>
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">03</div></div>
@@ -184,7 +184,7 @@ slidesHTML.push(`
 <div class="body" style="gap:16px;">
   <p class="sub" style="font-size:20px;">Atlassian's own field lessons for Forward Deployed Engineering map onto this system almost exactly:</p>
   <div class="grid-2">
-    <div class="card"><h3>Governance as architecture</h3><p>The SQL policy gate parses the AST, not the prompt — governance built into the code path, not a guideline layered on top.</p></div>
+    <div class="card"><h3>Governance as architecture</h3><p>The agent never writes SQL — it calls from a fixed, predefined toolset with grounded arguments. Governance built into the code path, not a guideline layered on top.</p></div>
     <div class="card"><h3>AI in the workflow, not beside it</h3><p>The chat surface composes UI blocks in place, instead of analysts exporting to a notebook or filing a dashboard ticket.</p></div>
   </div>
   <div class="card" style="margin-top:4px;"><h3>The Round-3 parallel</h3><p>A reported shape at more than one company: <i>"design an AI-powered enterprise assistant that retrieves from multiple enterprise sources, reasons over context, generates reliable answers."</i> This system is that exact problem, already built, pointed at BigQuery instead of a different enterprise source.</p></div>
@@ -209,9 +209,9 @@ slidesHTML.push(`
 <div class="body" style="justify-content:center; gap:30px;">
   <div class="flow-row">
     <span class="flow-step data">Postgres metadata lookup</span><span class="flow-arrow">→</span>
-    <span class="flow-step">LLM writes ONE SQL statement</span><span class="flow-arrow">→</span>
-    <span class="flow-step gate">AST Policy Gate (sqlglot)</span><span class="flow-arrow">→</span>
-    <span class="flow-step">Invariant gate</span><span class="flow-arrow">→</span>
+    <span class="flow-step">LLM picks tool + args (fixed toolset)</span><span class="flow-arrow">→</span>
+    <span class="flow-step gate">Argument grounding gate</span><span class="flow-arrow">→</span>
+    <span class="flow-step">Tool call (pre-written query)</span><span class="flow-arrow">→</span>
     <span class="flow-step">Execution → rows</span>
   </div>
   <div class="flow-row">
@@ -231,10 +231,10 @@ slidesHTML.push(`
 <div class="body">
   ${B([
     {t:"<b>Problem:</b> experiments don't live in one BigQuery dataset — pricing, checkout, onboarding, personalization each own different views, grains, assignment tables."},
-    {t:"An LLM cannot be trusted to guess the right view from a domain name — same plausible-wrong-answer failure mode as SQL generation, one layer up."},
-    {t:"<b>Fix:</b> a Postgres registry resolves domain → view(s) → model definition before the LLM ever writes SQL. The model never guesses a view name."},
+    {t:"An LLM cannot be trusted to guess the right view from a domain name — same plausible-wrong-answer failure mode as picking a wrong tool argument, one layer down."},
+    {t:"<b>Fix:</b> a Postgres registry resolves domain → view(s) → model definition before the LLM ever picks a tool. The model never guesses a view name."},
     {t:"<b>Trade-off:</b> a schema change becomes a row update, not an agent redeploy — cost accepted: a network hop and a Postgres-uptime dependency, off the stats hot path.", cls:"highlight"},
-    {t:"Second governance layer: access is scoped at the domain level before a query is ever built — earlier than the SQL policy gate below."}
+    {t:"Second governance layer: access is scoped at the domain level before a query is ever built — earlier than the argument-grounding gate below."}
   ])}
 </div>
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">07</div></div>
@@ -243,13 +243,13 @@ slidesHTML.push(`
 // ---------- 8: GATE 2 ----------
 slidesHTML.push(`
 <div class="kicker">01 — Architecture</div>
-<h2>Gate 2 — SQL AST policy gate</h2>
+<h2>Gate 2 — Fixed toolset + argument grounding, not SQL generation</h2>
 <div class="body">
   ${B([
-    {t:"Read-only (SELECT/UNION only), table allow-list (semantic-layer models only), a population rule, row-level export refusal."},
-    {t:"<b>Parsed as an AST via sqlglot, not regex</b> — specifically because a regex check once missed a real violation."},
-    {t:"A regex check once passed an aggregate query that still exported disallowed columns through a nested subquery the regex never looked into."},
-    {t:"An AST walk sees the violation wherever it surfaces: projection, WHERE, ORDER BY, or a nested subquery — cannot be evaded by formatting, casing, or comments.", cls:"highlight"}
+    {t:"<b>The agent never writes SQL.</b> It calls from a fixed, predefined toolset — <code>drilldown(dim, value)</code>, <code>trend(window)</code>, <code>compare(...)</code> — each backed by a pre-written, parameterized query that never changes shape per request."},
+    {t:"The LLM's only decision is which tool to call and what arguments to fill in. An entire class of risk (injection, unsafe joins, wrong-grain aggregation, disallowed column exports) never exists as a surface to defend."},
+    {t:"<b>Argument grounding:</b> every argument is checked against a cached, periodically-refreshed list of the view's actual distinct values (e.g. real SBU names) before the call executes.", cls:"highlight"},
+    {t:"Cached, not live-queried per call — a deliberate latency/freshness trade, since dimension vocabularies change far less often than the readout data itself."}
   ])}
 </div>
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">08</div></div>
@@ -279,33 +279,32 @@ slidesHTML.push(`
     {t:"The agent loop's final step doesn't return prose for the UI to parse — it emits structured operations: panel type, source API, and input params (experiment id, dim cut, date range, daily vs. cumulative)."},
     {t:"<b>The UI is a dumb executor:</b> reads the operation, calls the named API, renders the named panel. The LLM never writes HTML/JSX and never streams prose the UI has to interpret."},
     {t:"Routes to the SAME existing, trusted dashboard APIs — no new computation path, no new place a number could be wrong.", cls:"highlight"},
-    {t:"Why not let the LLM generate the chart spec directly? Worst case with a closed vocabulary is \u201cpicked the wrong panel type\u201d — visibly wrong. Worst case with free-form generation is \u201cright panel, silently wrong data.\u201d"}
+    {t:"Why not let the LLM generate the chart spec directly? Same logic as the fixed toolset one layer down: worst case with a closed vocabulary is \u201cpicked the wrong panel type\u201d — visibly wrong. Worst case with free-form generation is \u201cright panel, silently wrong data.\u201d"}
   ])}
 </div>
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">10</div></div>
 `);
 
-// ---------- 11: SECTION — WHAT BROKE ----------
+// ---------- 11: SECTION — DESIGN TRADE-OFF ----------
 slidesHTML.push(`
 <div class="section-slide">
   <div class="section-num">§ 02</div>
-  <h1 style="font-size:76px;">What broke, and what it taught</h1>
-  <p class="sub" style="font-size:26px; margin-top:12px;">The failure that shaped the whole design philosophy</p>
+  <h1 style="font-size:76px;">The trade-off at the center of the design</h1>
+  <p class="sub" style="font-size:26px; margin-top:12px;">A fixed toolset caps flexibility on purpose</p>
 </div>
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">11</div></div>
 `);
 
-// ---------- 12: THE BUG ----------
+// ---------- 12: THE TRADE-OFF ----------
 slidesHTML.push(`
-<div class="kicker">02 — What broke</div>
-<h2>The user_id reordering bug</h2>
+<div class="kicker">02 — The trade-off</div>
+<h2>Why a fixed toolset, knowing it's less flexible</h2>
 <div class="body">
   ${B([
-    {t:"Early on, the model's SQL used an unqualified <code>user_id</code> in a per-user query; the column-matching code assumed a fixed column order."},
-    {t:"When the model reordered columns in its own SELECT, the stats layer silently mapped the wrong column to the metric."},
-    {t:"<b>Result: a wrong but plausible-looking number</b> — the worst kind of bug in an experimentation tool.", cls:"highlight"},
-    {t:"<b>Fix:</b> normalize on column NAMES, not position, before the lift calculation ever runs. Added an eval case that would have caught it."},
-    {t:"Standing lesson for any trust-critical domain: assume the model will produce a plausible wrong answer before an obviously wrong one, and build the gate for that."}
+    {t:"A fixed toolset means a brand-new kind of question the toolset doesn't cover needs a new tool shipped, not just a new prompt — a real limitation, named up front."},
+    {t:"<b>Accepted deliberately:</b> in this domain a wrong number is a bad business decision, not a UX inconvenience — capping flexibility at the boundary of what's provably safe to execute is the right trade.", cls:"highlight"},
+    {t:"The alternative (free-form SQL/query generation) buys flexibility but reopens every risk the fixed toolset closes: injection, wrong-grain aggregation, disallowed exports — now caught after the fact instead of structurally prevented."},
+    {t:"Standing lesson for any trust-critical domain: decide upfront how much flexibility you're willing to trade for provable safety, rather than discovering the answer after an incident."}
   ])}
 </div>
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">12</div></div>
@@ -362,7 +361,7 @@ slidesHTML.push(`
   ${B([
     {t:"OpenTelemetry GenAI semantic conventions standardize span attributes: <code>gen_ai.operation.name</code>, <code>gen_ai.usage.input/output_tokens</code>, <code>gen_ai.data_source.id</code>."},
     {t:"<code>gen_ai.data_source.id</code> maps directly onto the Postgres-resolved BigQuery view — the exact thing worth tracing to debug \u201cwhy did it query the wrong domain.\u201d"},
-    {t:"<b>Langfuse's trace-tree rules, applied:</b> verb-first stable span names (<code>generate-sql</code>, not <code>gpt-4o-call-1</code>); one generation per model call, never one wrapping the whole loop; correct nesting."},
+    {t:"<b>Langfuse's trace-tree rules, applied:</b> verb-first stable span names (<code>select-tool-and-args</code>, not <code>gpt-4o-call-1</code>); one generation per model call, never one wrapping the whole loop; correct nesting."},
     {t:"Payoff: a production trace that fails a gate becomes a new eval fixture automatically — observability and regression testing share one vocabulary.", cls:"highlight"}
   ])}
 </div>
