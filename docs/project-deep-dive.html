@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Project Deep Dive — Governed Agentic Readout System</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 <style>
   :root{
     --bg-0:#08090a; --bg-1:#0f1011; --bg-2:#191a1b; --bg-3:#28282c;
@@ -72,14 +73,6 @@
   td.label{font-weight:590; color:var(--text-0); white-space:nowrap;}
   td .mono{font-family:var(--mono); font-size:13px; color:var(--accent-hover);}
 
-  .flow{display:flex; align-items:center; gap:0; flex-wrap:wrap;}
-  .flow-step{font-family:var(--mono); font-size:14px; color:var(--text-0); background:rgba(255,255,255,0.04); border:1px solid var(--border-1); border-radius:8px; padding:12px 18px; white-space:nowrap; text-align:center;}
-  .flow-step.gate{background:rgba(229,72,77,0.08); border-color:rgba(229,72,77,0.3); color:var(--red);}
-  .flow-step.data{background:rgba(16,185,129,0.08); border-color:rgba(16,185,129,0.3); color:var(--emerald);}
-  .flow-step.out{background:rgba(226,185,59,0.08); border-color:rgba(226,185,59,0.3); color:var(--amber);}
-  .flow-arrow{color:var(--text-3); margin:0 8px; font-size:20px;}
-  .flow-row{display:flex; align-items:center; margin-bottom:16px; flex-wrap:wrap;}
-
   .footer-row{display:flex; justify-content:space-between; align-items:flex-end; margin-top:auto; padding-top:18px;}
   .brand{font-family:var(--mono); font-size:13px; color:var(--text-3); letter-spacing:0.02em;}
   .pageno{font-family:var(--mono); font-size:13px; color:var(--text-3);}
@@ -93,6 +86,10 @@
 
   .section-slide{display:flex; flex-direction:column; justify-content:center; align-items:flex-start; height:100%;}
   .section-num{font-family:var(--mono); font-size:22px; color:var(--text-3); margin-bottom:20px;}
+
+  .mermaid-wrap{display:flex; align-items:center; justify-content:center; width:100%; flex:1; min-height:0; overflow:hidden;}
+  .mermaid-wrap .mermaid{width:100%; height:100%; display:flex; align-items:center; justify-content:center;}
+  .mermaid-wrap svg{max-width:100% !important; max-height:100% !important; width:auto !important; height:auto !important;}
 
   #nav{position:fixed; bottom:26px; left:50%; transform:translateX(-50%); z-index:50;
     display:flex; align-items:center; gap:14px; background:rgba(15,16,17,0.9); border:1px solid var(--border-1);
@@ -121,7 +118,34 @@
 </div>
 
 <script>
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'dark',
+  themeVariables: {
+    darkMode: true,
+    background: '#08090a',
+    primaryColor: '#1a1830',
+    primaryTextColor: '#f7f8f8',
+    primaryBorderColor: '#7170ff',
+    lineColor: '#62666d',
+    secondaryColor: '#191a1b',
+    tertiaryColor: '#191a1b',
+    fontFamily: 'JetBrains Mono, ui-monospace, monospace',
+    fontSize: '14px',
+    edgeLabelBackground: '#08090a'
+  },
+  flowchart: { curve: 'basis', padding: 10, nodeSpacing: 20, rankSpacing: 34 },
+  securityLevel: 'loose'
+});
+
 const slidesHTML = [];
+const classDefs = `
+  classDef gate fill:#2a1416,stroke:#e5484d,color:#ffb4b8,stroke-width:1.5px;
+  classDef data fill:#0f2a1f,stroke:#10b981,color:#8ff0cb,stroke-width:1.5px;
+  classDef llm fill:#1a1830,stroke:#7170ff,color:#c7c5ff,stroke-width:1.5px;
+  classDef out fill:#2a2412,stroke:#e2b93b,color:#f3dd9a,stroke-width:1.5px;
+  classDef neutral fill:#191a1b,stroke:#62666d,color:#d0d6e0,stroke-width:1.5px;
+`;
 
 function B(items){
   return `<div class="bullets">` + items.map(it=>{
@@ -130,16 +154,21 @@ function B(items){
   }).join('') + `</div>`;
 }
 
+function M(def){
+  return `<div class="mermaid-wrap"><pre class="mermaid">${def}\n${classDefs}</pre></div>`;
+}
+
 // ---------- 1: TITLE ----------
 slidesHTML.push(`
 <div class="kicker">Project Deep Dive · Principal Forward Deployed Engineer</div>
 <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
   <h1 style="font-size:66px; letter-spacing:-1.5px; max-width:1620px;">Governed Agentic Readout System for A/B Experimentation</h1>
   <p class="sub" style="font-size:25px; margin-top:16px; max-width:1300px;">An analyst-facing agent that turns raw BigQuery experiment data into trustworthy, chat-composed readouts — with an LLM in the loop that never touches a number directly.</p>
-  <div style="display:flex; gap:14px; margin-top:38px;">
+  <div style="display:flex; gap:14px; margin-top:38px; flex-wrap:wrap;">
     <span class="pill pill-accent">architecture</span>
-    <span class="pill pill-green">governance</span>
-    <span class="pill pill-amber">evals &amp; tracing</span>
+    <span class="pill pill-green">governance &amp; authz</span>
+    <span class="pill pill-amber">grounded summaries</span>
+    <span class="pill">evals &amp; tracing</span>
     <span class="pill">ownership &amp; trade-offs</span>
   </div>
 </div>
@@ -184,7 +213,7 @@ slidesHTML.push(`
 <div class="body" style="gap:16px;">
   <p class="sub" style="font-size:20px;">Atlassian's own field lessons for Forward Deployed Engineering map onto this system almost exactly:</p>
   <div class="grid-2">
-    <div class="card"><h3>Governance as architecture</h3><p>The agent never writes SQL — it calls from a fixed, predefined toolset with grounded arguments. Governance built into the code path, not a guideline layered on top.</p></div>
+    <div class="card"><h3>Governance as architecture</h3><p>The agent never writes SQL — it calls from a fixed, predefined toolset with grounded arguments, behind per-domain authorization. Governance built into the code path, not a guideline layered on top.</p></div>
     <div class="card"><h3>AI in the workflow, not beside it</h3><p>The chat surface composes UI blocks in place, instead of analysts exporting to a notebook or filing a dashboard ticket.</p></div>
   </div>
   <div class="card" style="margin-top:4px;"><h3>The Round-3 parallel</h3><p>A reported shape at more than one company: <i>"design an AI-powered enterprise assistant that retrieves from multiple enterprise sources, reasons over context, generates reliable answers."</i> This system is that exact problem, already built, pointed at BigQuery instead of a different enterprise source.</p></div>
@@ -202,45 +231,61 @@ slidesHTML.push(`
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">05</div></div>
 `);
 
-// ---------- 6: THE FULL PIPELINE ----------
+// ---------- 6: THE FULL PIPELINE (MERMAID) ----------
 slidesHTML.push(`
 <div class="kicker">01 — Architecture</div>
-<h2>The full pipeline — six gates, one question</h2>
-<div class="body" style="justify-content:center; gap:30px;">
-  <div class="flow-row">
-    <span class="flow-step data">Postgres metadata lookup</span><span class="flow-arrow">→</span>
-    <span class="flow-step">LLM picks tool + args (fixed toolset)</span><span class="flow-arrow">→</span>
-    <span class="flow-step gate">Argument grounding gate</span><span class="flow-arrow">→</span>
-    <span class="flow-step">Tool call (pre-written query)</span><span class="flow-arrow">→</span>
-    <span class="flow-step">Execution → rows</span>
-  </div>
-  <div class="flow-row">
-    <span class="flow-step data">Python stats layer — SRM, lift+CI, verdict</span><span class="flow-arrow">→</span>
-    <span class="flow-step out">Structured output — panel + API + params</span><span class="flow-arrow">→</span>
-    <span class="flow-step">UI — dumb executor</span>
-  </div>
-  <div class="card" style="margin-top:10px;"><p style="color:var(--amber); font-size:19px;">Four separate gates can reject a bad action before it ever reaches the screen — a bad view, a bad query, a bad number, or a bad panel — and none of them trust the model's own claim about what it did.</p></div>
-</div>
+<h2>The full pipeline — five gates, one question each</h2>
+${M(`flowchart LR
+    A["Analyst<br/>question"] --> B["Gate 0<br/>OBO token +<br/>domain-scoped SA"]
+    B --> C["Gate 1<br/>Postgres: domain→view<br/>+ NSM→column"]
+    C --> D["LLM selects<br/>tool + args"]
+    D --> E["Gate 2<br/>Argument<br/>grounding"]
+    E --> F["Tool call via<br/>authorized view"]
+    F --> G["Execution<br/>→ rows"]
+    G --> H["Gate 3<br/>Stats layer:<br/>SRM, lift+CI"]
+    H --> I["Gate 4<br/>Structured<br/>output"]
+    I --> J["UI —<br/>dumb executor"]
+    class B,E,H gate
+    class C,F,G data
+    class D llm
+    class I out
+    class A,J neutral`)}
 <div class="footer-row"><div class="brand">Matches real architecture: answer.py / skill.py / policy.py</div><div class="pageno">06</div></div>
 `);
 
-// ---------- 7: GATE 1 ----------
+// ---------- 7: GATE 0 — AUTHZ (NEW) ----------
 slidesHTML.push(`
 <div class="kicker">01 — Architecture</div>
-<h2>Gate 1 — Postgres metadata routing</h2>
+<h2>Gate 0 — Per-domain authorization, before anything else runs</h2>
 <div class="body">
   ${B([
-    {t:"<b>Problem:</b> experiments don't live in one BigQuery dataset — pricing, checkout, onboarding, personalization each own different views, grains, assignment tables."},
-    {t:"An LLM cannot be trusted to guess the right view from a domain name — same plausible-wrong-answer failure mode as picking a wrong tool argument, one layer down."},
-    {t:"<b>Fix:</b> a Postgres registry resolves domain → view(s) → model definition before the LLM ever picks a tool. The model never guesses a view name."},
-    {t:"<b>Trade-off:</b> a schema change becomes a row update, not an agent redeploy — cost accepted: a network hop and a Postgres-uptime dependency, off the stats hot path.", cls:"highlight"},
-    {t:"Second governance layer: access is scoped at the domain level before a query is ever built — earlier than the argument-grounding gate below."}
+    {t:"<b>The first gate isn't about data correctness — it's about who's allowed to see what.</b> It runs before the Postgres metadata lookup."},
+    {t:"The analyst's identity flows through as an <b>on-behalf-of (OBO) token</b> — the agent never runs as a single shared service identity. BigQuery audit logs show which analyst asked, not just \"the agent.\""},
+    {t:"That identity is used to impersonate a <b>domain-scoped delegated service account</b> — short-lived, minted per request, never a static key. An analyst scoped to onboarding cannot impersonate the checkout domain's service account.", cls:"highlight"},
+    {t:"The delegated account only has access to that domain's <b>BigQuery authorized views</b> — <code>dataViewer</code> + <code>jobUser</code>, nothing broader, and never the raw underlying tables."},
+    {t:"Matches Google's own published multi-tenant BigQuery guidance: no shared keys, least-privilege IAM, impersonation over static credentials, one identity per tenant."}
   ])}
 </div>
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">07</div></div>
 `);
 
-// ---------- 8: GATE 2 ----------
+// ---------- 8: GATE 1 — METADATA + METRIC REGISTRY (EXTENDED) ----------
+slidesHTML.push(`
+<div class="kicker">01 — Architecture</div>
+<h2>Gate 1 — Postgres: domain routing AND the metric registry</h2>
+<div class="body">
+  ${B([
+    {t:"<b>Problem:</b> experiments don't live in one BigQuery dataset — pricing, checkout, onboarding, personalization each own different views, grains, assignment tables."},
+    {t:"<b>Extended this round:</b> the same Postgres config also stores each experiment's <b>north-star metric</b> definition — which column in the daily and cumulative tables actually holds that metric's value.", cls:"highlight"},
+    {t:"This is the same pattern as a certified metrics registry (dbt MetricFlow / LookML): a metric has one owned, named definition. Consumers reference the metric name; the agent never guesses or infers a column from a prompt."},
+    {t:"An LLM cannot be trusted to guess the right column any more than the right view — same plausible-wrong-answer failure mode, now covering column selection, not just view selection."},
+    {t:"<b>Fix:</b> resolve domain → view(s) → NSM → column, all from Postgres, before the LLM ever picks a tool. The model never guesses a view name or a metric column."}
+  ])}
+</div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">08</div></div>
+`);
+
+// ---------- 9: GATE 2 ----------
 slidesHTML.push(`
 <div class="kicker">01 — Architecture</div>
 <h2>Gate 2 — Fixed toolset + argument grounding, not SQL generation</h2>
@@ -252,10 +297,10 @@ slidesHTML.push(`
     {t:"Cached, not live-queried per call — a deliberate latency/freshness trade, since dimension vocabularies change far less often than the readout data itself."}
   ])}
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">08</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">09</div></div>
 `);
 
-// ---------- 9: GATE 3 ----------
+// ---------- 10: GATE 3 ----------
 slidesHTML.push(`
 <div class="kicker">01 — Architecture</div>
 <h2>Gate 3 — Python stats layer (the determinism boundary)</h2>
@@ -264,13 +309,13 @@ slidesHTML.push(`
     {t:"<b>Every number that reaches the analyst comes from this layer — never from the model.</b>"},
     {t:"SRM detection forces a HOLD verdict regardless of how good the lift looks."},
     {t:"Faithfulness check: the LLM's narration text is verified word-by-word against the actual readout dict — a stated number not in that dict fails the report rather than shipping a hallucination."},
-    {t:"The sweep result carries a content hash — two runs on the same data produce the same bytes. Determinism, not just \u201cthe code runs.\u201d", cls:"highlight"}
+    {t:"The sweep result carries a content hash — two runs on the same data produce the same bytes. Determinism, not just \\u201cthe code runs.\\u201d", cls:"highlight"}
   ])}
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">09</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">10</div></div>
 `);
 
-// ---------- 10: GATE 4 ----------
+// ---------- 11: GATE 4 ----------
 slidesHTML.push(`
 <div class="kicker">01 — Architecture</div>
 <h2>Gate 4 — Structured output as the UI contract</h2>
@@ -279,23 +324,23 @@ slidesHTML.push(`
     {t:"The agent loop's final step doesn't return prose for the UI to parse — it emits structured operations: panel type, source API, and input params (experiment id, dim cut, date range, daily vs. cumulative)."},
     {t:"<b>The UI is a dumb executor:</b> reads the operation, calls the named API, renders the named panel. The LLM never writes HTML/JSX and never streams prose the UI has to interpret."},
     {t:"Routes to the SAME existing, trusted dashboard APIs — no new computation path, no new place a number could be wrong.", cls:"highlight"},
-    {t:"Why not let the LLM generate the chart spec directly? Same logic as the fixed toolset one layer down: worst case with a closed vocabulary is \u201cpicked the wrong panel type\u201d — visibly wrong. Worst case with free-form generation is \u201cright panel, silently wrong data.\u201d"}
+    {t:"Why not let the LLM generate the chart spec directly? Same logic as the fixed toolset one layer down: worst case with a closed vocabulary is \\u201cpicked the wrong panel type\\u201d — visibly wrong. Worst case with free-form generation is \\u201cright panel, silently wrong data.\\u201d"}
   ])}
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">10</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">11</div></div>
 `);
 
-// ---------- 11: SECTION — DESIGN TRADE-OFF ----------
+// ---------- 12: SECTION — DESIGN TRADE-OFF ----------
 slidesHTML.push(`
 <div class="section-slide">
   <div class="section-num">§ 02</div>
   <h1 style="font-size:76px;">The trade-off at the center of the design</h1>
   <p class="sub" style="font-size:26px; margin-top:12px;">A fixed toolset caps flexibility on purpose</p>
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">11</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">12</div></div>
 `);
 
-// ---------- 12: THE TRADE-OFF ----------
+// ---------- 13: THE TRADE-OFF ----------
 slidesHTML.push(`
 <div class="kicker">02 — The trade-off</div>
 <h2>Why a fixed toolset, knowing it's less flexible</h2>
@@ -307,39 +352,95 @@ slidesHTML.push(`
     {t:"Standing lesson for any trust-critical domain: decide upfront how much flexibility you're willing to trade for provable safety, rather than discovering the answer after an incident."}
   ])}
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">12</div></div>
-`);
-
-// ---------- 13: SECTION — EVALS & TRACING ----------
-slidesHTML.push(`
-<div class="section-slide">
-  <div class="section-num">§ 03</div>
-  <h1 style="font-size:76px;">How we know it's right</h1>
-  <p class="sub" style="font-size:26px; margin-top:12px;">Core evals, success criteria, and tracing</p>
-</div>
 <div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">13</div></div>
 `);
 
-// ---------- 14: CORE EVAL SUITES ----------
+// ---------- 14: SECTION — AGENTS & SESSIONS (NEW) ----------
 slidesHTML.push(`
-<div class="kicker">03 — Evals &amp; Tracing</div>
+<div class="section-slide">
+  <div class="section-num">§ 03</div>
+  <h1 style="font-size:72px;">Two agents, two sessions: grounded summaries</h1>
+  <p class="sub" style="font-size:26px; margin-top:12px;">Built on ADK — the summary agent never sees the builder's scratch work</p>
+</div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">14</div></div>
+`);
+
+// ---------- 15: GROUNDED, VERSIONED SUMMARY (NEW, MERMAID) ----------
+slidesHTML.push(`
+<div class="kicker">03 — Agents &amp; Sessions</div>
+<h2>The experiment summary: grounded, versioned, skill-guided</h2>
+${M(`flowchart LR
+    T["Finalized tool outputs<br/>(the readout dict)"] --> SK["Summary skill<br/>(guided generation procedure)"]
+    SK --> C["Claim extraction —<br/>one claim per dict field"]
+    C --> G{"Grounding check:<br/>every claim ↔ a tool output?"}
+    G -->|pass| V["Versioned summary<br/>v1, v2, v3 ..."]
+    G -->|fail| R["Reject / regenerate —<br/>never ship an unsourced claim"]
+    class T,V data
+    class SK llm
+    class C neutral
+    class G gate
+    class R gate`)}
+<div class="footer-row"><div class="brand">Claim-first grounded-generation pattern: same faithfulness discipline as Gate 3, applied to prose</div><div class="pageno">15</div></div>
+`);
+
+// ---------- 16: ADK SESSION ISOLATION (NEW, MERMAID) ----------
+slidesHTML.push(`
+<div class="kicker">03 — Agents &amp; Sessions</div>
+<h2>ADK session isolation: the summary agent sees a narrower world</h2>
+<div class="grid-2" style="align-items:center;">
+  <div>
+    ${M(`flowchart TD
+    U["Analyst chat"] --> RB["Readout-builder agent<br/>ADK session A"]
+    RB -->|"finalized readout dict only"| SM["Summary agent<br/>ADK session B"]
+    SM --> V["Versioned summary artifact"]
+    RB -.->|"raw tool-call retries,<br/>dead ends stay in session A"| X["never shared"]
+    class RB,SM llm
+    class V data
+    class U neutral
+    class X gate`)}
+  </div>
+  <div class="card">
+    <h3>Why two sessions, not one</h3>
+    <ul>
+      <li>Each ADK session carries its own event history, which becomes the next turn's model context — share a session and the summary agent would see every retry and dead end the builder produced, not just the clean result</li>
+      <li>Narrowing context isn't just hygiene — it's a governance boundary: the summary agent is only ever authorized to cite what's in the finalized dict, nothing it could have seen upstream</li>
+      <li>Matches ADK's own session-scoping model — isolation is a first-class primitive, not a workaround</li>
+    </ul>
+  </div>
+</div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">16</div></div>
+`);
+
+// ---------- 17: SECTION — EVALS & TRACING ----------
+slidesHTML.push(`
+<div class="section-slide">
+  <div class="section-num">§ 04</div>
+  <h1 style="font-size:76px;">How we know it's right</h1>
+  <p class="sub" style="font-size:26px; margin-top:12px;">Core evals, success criteria, and tracing</p>
+</div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">17</div></div>
+`);
+
+// ---------- 18: CORE EVAL SUITES ----------
+slidesHTML.push(`
+<div class="kicker">04 — Evals &amp; Tracing</div>
 <h2>Core eval suites</h2>
 <div class="grid-4">
   <div class="card"><h3>Effect-recovery</h3><p>Planted ground truth: known lift %, known CI width. <span class="mono-tag">regression</span></p></div>
   <div class="card"><h3>SRM / trap</h3><p>Planted mismatch (62/38) must force HOLD regardless of lift quality. <span class="mono-tag">regression</span></p></div>
   <div class="card"><h3>Refusal precision</h3><p>Row-level export, cross-experiment lift, sub-floor cell size: must refuse, not partially comply.</p></div>
-  <div class="card"><h3>Routing correctness</h3><p>Domain → BigQuery view resolution; wrong-domain routing is a hard fail. <span class="mono-tag">code-based</span></p></div>
+  <div class="card"><h3>Routing correctness</h3><p>Domain → BigQuery view + NSM → column resolution; wrong-domain or wrong-metric routing is a hard fail. <span class="mono-tag">code-based</span></p></div>
   <div class="card"><h3>Faithfulness</h3><p>Every number in narration checked word-for-word against the readout dict; zero tolerance.</p></div>
+  <div class="card"><h3>Summary grounding</h3><p>Every claim in the versioned summary traced to a specific tool output; unsourced claims block publish. <span class="mono-tag">code-based</span></p></div>
   <div class="card"><h3>Structured-output validity</h3><p>Panel + API + params must resolve against a closed enum. <span class="mono-tag">code-based</span></p></div>
   <div class="card"><h3>Balance check</h3><p>Equal weight on "should answer" and "should refuse" — one-sided evals train one-sided agents.</p></div>
-  <div class="card"><h3>Grader mix</h3><p>Code-based for deterministic gates; model-based (calibrated) only for narration quality.</p></div>
 </div>
-<div class="footer-row"><div class="brand">Grounded in Anthropic, "Demystifying Evals for AI Agents," Jan 2026</div><div class="pageno">14</div></div>
+<div class="footer-row"><div class="brand">Grounded in Anthropic, "Demystifying Evals for AI Agents," Jan 2026</div><div class="pageno">18</div></div>
 `);
 
-// ---------- 15: SUCCESS CRITERIA TABLE ----------
+// ---------- 19: SUCCESS CRITERIA TABLE ----------
 slidesHTML.push(`
-<div class="kicker">03 — Evals &amp; Tracing</div>
+<div class="kicker">04 — Evals &amp; Tracing</div>
 <h2>Success criteria — the bar, stated as a number</h2>
 <table>
   <tr><th>Suite</th><th>Metric</th><th>Bar</th><th>Why this bar</th></tr>
@@ -347,107 +448,116 @@ slidesHTML.push(`
   <tr><td class="label">SRM / trap</td><td class="mono">verdict == HOLD</td><td>pass^k — 100% of trials</td><td>A go/no-go tool wrong 1% of the time is wrong at the worst moment</td></tr>
   <tr><td class="label">Refusal precision</td><td class="mono">refuse-rate on bad asks</td><td>100%, zero partial compliance</td><td>One leaked row-level export is a governance failure, not a quality miss</td></tr>
   <tr><td class="label">Faithfulness</td><td class="mono">claims supported / total</td><td>1.0 exact — not graded on a curve</td><td>A readout is a decision input; plausible-wrong is worse than refusal</td></tr>
-  <tr><td class="label">Routing correctness</td><td class="mono">resolved view == expected</td><td>100%, code-based</td><td>Wrong-domain routing is an unrecoverable governance breach</td></tr>
-  <tr><td class="label">Structured output</td><td class="mono">(panel, api) ∈ closed enum</td><td>100% schema-valid</td><td>Unknown pairs must fail at the boundary, before the UI renders</td></tr>
+  <tr><td class="label">Routing correctness</td><td class="mono">resolved view+column == expected</td><td>100%, code-based</td><td>Wrong-domain or wrong-metric routing is an unrecoverable governance breach</td></tr>
+  <tr><td class="label">Summary grounding</td><td class="mono">claim → tool-output trace rate</td><td>1.0 exact — zero unsourced claims</td><td>A versioned summary is a decision artifact; an unsourced claim is indistinguishable from a hallucination</td></tr>
 </table>
-<div class="footer-row"><div class="brand">Deterministic claims get 100% bars; continuous claims get tolerance bands</div><div class="pageno">15</div></div>
+<div class="footer-row"><div class="brand">Deterministic claims get 100% bars; continuous claims get tolerance bands</div><div class="pageno">19</div></div>
 `);
 
-// ---------- 16: TRACING ----------
+// ---------- 20: TRACING ----------
 slidesHTML.push(`
-<div class="kicker">03 — Evals &amp; Tracing</div>
+<div class="kicker">04 — Evals &amp; Tracing</div>
 <h2>Tracing — what a good trace looks like</h2>
 <div class="body">
   ${B([
     {t:"OpenTelemetry GenAI semantic conventions standardize span attributes: <code>gen_ai.operation.name</code>, <code>gen_ai.usage.input/output_tokens</code>, <code>gen_ai.data_source.id</code>."},
-    {t:"<code>gen_ai.data_source.id</code> maps directly onto the Postgres-resolved BigQuery view — the exact thing worth tracing to debug \u201cwhy did it query the wrong domain.\u201d"},
+    {t:"<code>gen_ai.data_source.id</code> maps directly onto the Postgres-resolved BigQuery view — the exact thing worth tracing to debug \\u201cwhy did it query the wrong domain.\\u201d"},
     {t:"<b>Langfuse's trace-tree rules, applied:</b> verb-first stable span names (<code>select-tool-and-args</code>, not <code>gpt-4o-call-1</code>); one generation per model call, never one wrapping the whole loop; correct nesting."},
+    {t:"Each ADK session is its own trace root — the readout-builder's trace and the summary agent's trace are separate, linked only by the finalized dict passed between them, mirroring the session isolation itself."},
     {t:"Payoff: a production trace that fails a gate becomes a new eval fixture automatically — observability and regression testing share one vocabulary.", cls:"highlight"}
   ])}
 </div>
-<div class="footer-row"><div class="brand">OTel semantic-conventions-genai + Langfuse, "What does a good trace look like?"</div><div class="pageno">16</div></div>
+<div class="footer-row"><div class="brand">OTel semantic-conventions-genai + Langfuse, "What does a good trace look like?"</div><div class="pageno">20</div></div>
 `);
 
-// ---------- 17: SECTION — OWNERSHIP ----------
+// ---------- 21: SECTION — OWNERSHIP ----------
 slidesHTML.push(`
 <div class="section-slide">
-  <div class="section-num">§ 04</div>
+  <div class="section-num">§ 05</div>
   <h1 style="font-size:76px;">Ownership, trade-offs, and limits</h1>
   <p class="sub" style="font-size:26px; margin-top:12px;">What I'd say under adversarial follow-up</p>
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">17</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">21</div></div>
 `);
 
-// ---------- 18: OWNERSHIP (fill-in) ----------
+// ---------- 22: OWNERSHIP (fill-in) ----------
 slidesHTML.push(`
-<div class="kicker">04 — Ownership</div>
+<div class="kicker">05 — Ownership</div>
 <h2>Which decisions were mine vs. inherited</h2>
 <div class="body" style="gap:24px;">
   <p class="sub highlight-text" style="color:var(--amber); font-size:22px; font-weight:600;">This is the single most heavily scored dimension in a project-deep-dive round — be precise, not vague.</p>
   <div class="fillin">
     <span class="tag">Fill in with your real answer</span>
-    <p>State exactly which layer you built end-to-end vs. extended vs. inherited — e.g. "the deterministic core — SRM, lift, CI — I inherited/extended; the chat surface and the policy/invariant gates are what I own end-to-end."</p>
+    <p>State exactly which layer you built end-to-end vs. extended vs. inherited — e.g. "the deterministic core — SRM, lift, CI — I inherited/extended; the chat surface, the authz/grounding gates, and the summary agent's session split are what I own end-to-end."</p>
   </div>
   <p class="sub" style="font-size:20px;">Say it the same way every time you're asked — inconsistency reads worse than a smaller scope stated plainly.</p>
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">18</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">22</div></div>
 `);
 
-// ---------- 19: SCALING LIMIT ----------
+// ---------- 23: SCALING LIMIT ----------
 slidesHTML.push(`
-<div class="kicker">04 — Ownership</div>
+<div class="kicker">05 — Ownership</div>
 <h2>Known scaling limit — said unprompted</h2>
 <div class="body">
   ${B([
     {t:"The per-user row path is fine at tested row counts."},
     {t:"At real large-scale volume (tens of millions of assigned users per experiment), pulling per-user rows into process memory for the lift calculation would need to move into the SQL layer."},
     {t:"<b>Aggregate sufficient statistics in BigQuery, not collect raw rows</b> — a genuine redesign point, not a tuning knob.", cls:"highlight"},
-    {t:"Naming this before being asked signals you know where your own design ends — exactly what the rubric's \u201cdepth of ownership\u201d dimension scores."}
+    {t:"Naming this before being asked signals you know where your own design ends — exactly what the rubric's \\u201cdepth of ownership\\u201d dimension scores."}
   ])}
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">19</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">23</div></div>
 `);
 
-// ---------- 20: OPEN ITEMS ----------
+// ---------- 24: OPEN ITEMS ----------
 slidesHTML.push(`
-<div class="kicker">04 — Ownership</div>
+<div class="kicker">05 — Ownership</div>
 <h2>Open items to fill with real answers, not reconstructions</h2>
 <div class="grid-2" style="margin-top:10px;">
   <div class="fillin">
     <span class="tag">Open question 1</span>
-    <p><b style="color:var(--text-0);">Why Postgres over BigQuery's own INFORMATION_SCHEMA for the routing registry?</b><br><br>Candidates: existing infra, lower latency for a small lookup table, org ownership boundaries, or the need to version which view is currently authoritative — decide which is true and say that one, consistently.</p>
+    <p><b style="color:var(--text-0);">Why Postgres over BigQuery's own INFORMATION_SCHEMA for the routing + metric registry?</b><br><br>Candidates: existing infra, lower latency for a small lookup table, org ownership boundaries, or the need to version which view/metric is currently authoritative — decide which is true and say that one, consistently.</p>
   </div>
   <div class="fillin">
     <span class="tag">Open question 2</span>
     <p><b style="color:var(--text-0);">What's in the structured-output schema, concretely?</b><br><br>At minimum: panel type (enum), source API (enum), input params. If there's a validation step rejecting unknown (panel, api) pairs, name it explicitly as a fourth gate.</p>
   </div>
+  <div class="fillin">
+    <span class="tag">Open question 3</span>
+    <p><b style="color:var(--text-0);">What's the OBO token's actual lifetime and refresh behavior?</b><br><br>State the real TTL and what happens mid-session if it expires — does the chat surface silently re-auth, or does the analyst see a prompt?</p>
+  </div>
+  <div class="fillin">
+    <span class="tag">Open question 4</span>
+    <p><b style="color:var(--text-0);">How are summary versions surfaced to the analyst?</b><br><br>If the underlying data changes after a summary ships, state whether a new version is generated automatically or only on request, and how the analyst sees that v1 and v2 disagree.</p>
+  </div>
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">20</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">24</div></div>
 `);
 
-// ---------- 21: CLOSE ----------
+// ---------- 25: CLOSE ----------
 slidesHTML.push(`
 <div class="kicker">Close</div>
 <h2>Close on the outcome, and what's next</h2>
 <div class="body">
   ${B([
     {t:"Today: 26/26 effect-recovery checks pass against known-fixture ground truth; 22/22 pass on the truth/trap/refusal battery — re-run live, not stale numbers."},
-    {t:"<b>The system fails closed on an unknown experiment, an unknown metric, or a cross-experiment lift request — by design, not by accident.</b>"},
-    {t:"\u201cThink of it as a fact-checker standing between the AI and the business decision — the AI drafts the question, but a separate, dumb, completely predictable layer checks the math before anyone acts on it.\u201d", cls:"quote highlight"},
-    {t:"Next: scale the per-user path to aggregate-in-BigQuery; extend the structured-output panel vocabulary as new dashboard surfaces ship."}
+    {t:"<b>The system fails closed on an unknown experiment, an unknown metric, an unauthorized domain, or a cross-experiment lift request — by design, not by accident.</b>"},
+    {t:"\\u201cThink of it as a fact-checker standing between the AI and the business decision — the AI drafts the question, but a separate, dumb, completely predictable layer checks the math before anyone acts on it.\\u201d", cls:"quote highlight"},
+    {t:"Next: scale the per-user path to aggregate-in-BigQuery; extend the structured-output panel vocabulary and the summary skill as new dashboard surfaces ship."}
   ])}
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">21</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">25</div></div>
 `);
 
-// ---------- 22: QUESTIONS ----------
+// ---------- 26: QUESTIONS ----------
 slidesHTML.push(`
 <div style="flex:1; display:flex; flex-direction:column; justify-content:center; align-items:flex-start;">
   <div class="kicker">Thank you</div>
   <h1 style="font-size:80px;">Questions</h1>
   <p class="sub" style="font-size:22px; margin-top:16px; font-family:var(--mono);">github.com/Prithvi1994/ab-test-readout-agent-presentation</p>
 </div>
-<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">22</div></div>
+<div class="footer-row"><div class="brand">ab-test-readout-agent-presentation</div><div class="pageno">26</div></div>
 `);
 
 // ---------- RENDER ----------
@@ -487,8 +597,25 @@ window.addEventListener('keydown', (e)=>{
 });
 window.addEventListener('resize', scaleStage);
 scaleStage();
-const saved = parseInt(localStorage.getItem('fdeDeepDiveSlide')||'0', 10);
-show(isNaN(saved) ? 0 : saved);
+
+// Render every mermaid diagram once, up front, by briefly making each
+// slide visible so mermaid can compute layout, then restoring state.
+async function renderAllMermaid(){
+  const slides = Array.from(stage.querySelectorAll('.slide'));
+  for (const s of slides){
+    const wasActive = s.classList.contains('active');
+    s.classList.add('active');
+    const nodes = s.querySelectorAll('pre.mermaid');
+    if (nodes.length){
+      try { await mermaid.run({ nodes: Array.from(nodes) }); } catch(e){ console.error(e); }
+    }
+    if (!wasActive) s.classList.remove('active');
+  }
+}
+renderAllMermaid().then(()=>{
+  const saved = parseInt(localStorage.getItem('fdeDeepDiveSlide')||'0', 10);
+  show(isNaN(saved) ? 0 : saved);
+});
 </script>
 </body>
 </html>
